@@ -48,6 +48,19 @@
     .btn-sm.primary { background: #2563eb; }
     .btn-sm.print { background: #0d9488; }
 
+    /* Move-marker banner */
+    #moveBanner {
+      display: none; position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
+      z-index: 1050; background: #ea580c; color: #fff; padding: 8px 14px; border-radius: 999px;
+      font-size: 13px; font-weight: 700; box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      align-items: center; gap: 10px; white-space: nowrap;
+    }
+    #moveBanner.show { display: flex; }
+    #moveBanner button {
+      border: none; border-radius: 999px; background: #fff; color: #0f172a;
+      padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+
     /* Map */
     #map { position: fixed; top: 52px; bottom: 0; left: 0; right: 0; z-index: 1; background: #fff; }
 
@@ -96,6 +109,10 @@
     /* Building Marker (Triangle + BN/CN below) */
     .census-marker {
       display: flex; flex-direction: column; align-items: center; pointer-events: auto;
+    }
+    .census-marker.moving {
+      filter: drop-shadow(0 0 6px #ea580c);
+      transform: scale(1.18);
     }
     .census-lbl {
       font-size: 8px; font-weight: 700; line-height: 1.1; text-align: center;
@@ -151,6 +168,7 @@
       cursor: pointer; background: var(--primary); color: #fff; margin-top: 6px;
     }
     .btn-block.teal { background: #0d9488; }
+    .btn-block.orange { background: #ea580c; }
     .btn-block.danger { background: var(--danger); }
     .btn-block.outline { background: #f1f5f9; color: #0f172a; border: 1px solid var(--border); }
 
@@ -168,80 +186,60 @@
     }
     #toast.show { display: block; }
 
-    /* Print-Only Sheet (hidden on screen) */
+    /* Print-Only Container (hidden on screen) */
     #printSheet { display: none; }
 
     @media print {
-      @page { size: A4 landscape; margin: 5mm; }
+      @page { size: landscape; margin: 0; }
       html, body {
-        width: 100%; height: 100%; margin: 0 !important; padding: 0 !important;
-        overflow: hidden !important; background: #fff !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+        background: #fff !important;
       }
-      #topbar, #fabWrap, #legendToggle, #legendPanel, #layerBtn, .modal-backdrop, #toast, .leaflet-control-container {
+      #topbar, #fabWrap, #legendToggle, #legendPanel, #layerBtn, .modal-backdrop, #toast, #moveBanner, .leaflet-control-container {
         display: none !important;
       }
 
-      /* Mode 1: Clean Sketch (SVG only) */
+      /* Mode 1: Full-page centered SVG Sketch (NO borders, NO header/footer) */
       body.print-sketch #map { display: none !important; }
       body.print-sketch #printSheet {
         display: flex !important;
-        flex-direction: column;
-        width: 100%;
-        height: 198mm;
-        page-break-inside: avoid;
-        break-inside: avoid;
-        background: #fff;
+        align-items: center;
+        justify-content: center;
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        background: #fff !important;
       }
-      body.print-sketch #pCanvasWrap {
-        flex: 1;
-        border-left: 1.5px solid #000;
-        border-right: 1.5px solid #000;
-        position: relative;
-        overflow: hidden;
-        background: #fff;
+      body.print-sketch #pSvg {
+        width: 100% !important;
+        height: 100% !important;
+        display: block !important;
       }
-      body.print-sketch #pSvg { width: 100%; height: 100%; display: block; }
 
-      /* Mode 2: Google Map (No POIs / Shops / Churches) */
-      body.print-gmap #printSheet {
-        display: flex !important;
-        flex-direction: column;
-        width: 100%;
-        height: 198mm;
-        page-break-inside: avoid;
-        break-inside: avoid;
-        background: #fff;
-      }
-      body.print-gmap #pCanvasWrap {
-        flex: 1;
-        border-left: 1.5px solid #000;
-        border-right: 1.5px solid #000;
-        background: transparent;
-      }
-      body.print-gmap #pSvg { display: none !important; }
+      /* Mode 2: Full-page centered Google Map (NO borders, NO header/footer, NO shops/churches) */
+      body.print-gmap #printSheet { display: none !important; }
       body.print-gmap #map {
         display: block !important;
         position: fixed !important;
-        top: 16mm !important;
-        bottom: 16mm !important;
-        left: 5mm !important;
-        right: 5mm !important;
-        z-index: 5 !important;
+        inset: 0 !important;
+        top: 0 !important;
+        bottom: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        margin: 0 !important;
+        padding: 0 !important;
         border: none !important;
       }
-
-      #pHeader {
-        display: flex; justify-content: space-between; align-items: center;
-        border: 1.5px solid #000; padding: 4px 8px; font-size: 10px;
-        flex-shrink: 0; background: #fff; z-index: 10;
-      }
-      #pFooter {
-        display: flex; justify-content: space-between; align-items: center;
-        border: 1.5px solid #000; padding: 4px 8px; font-size: 9px;
-        flex-shrink: 0; gap: 10px; background: #fff; z-index: 10;
-      }
-      .p-leg-group { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-      .p-leg-item { display: inline-flex; align-items: center; gap: 4px; }
     }
   </style>
 </head>
@@ -256,6 +254,12 @@
     <button class="btn-sm print" onclick="openPrintModal()">🖨️ Print</button>
     <button class="btn-sm" onclick="openSettingsModal()">⚙️</button>
   </div>
+</div>
+
+<!-- Move Marker Banner -->
+<div id="moveBanner">
+  <span>Drag marker to adjust position</span>
+  <button type="button" onclick="finishMoveMode()">Done</button>
 </div>
 
 <!-- Map -->
@@ -296,48 +300,9 @@
 <!-- Toast -->
 <div id="toast"></div>
 
-<!-- Print-Only Layout Sheet (Single Page Landscape) -->
+<!-- Print-Only Full-Page Picture (No borders, No headers, No footers) -->
 <div id="printSheet">
-  <div id="pHeader">
-    <div>
-      <strong style="font-size:12px;">CENSUS OF INDIA 2027 — LAYOUT MAP (Population Enumeration)</strong> &nbsp;|&nbsp;
-      Block / EB No: <strong id="pBlockName">ALL BLOCKS</strong> &nbsp;|&nbsp;
-      Date: <span id="pDate"></span>
-    </div>
-    <div style="text-align:center; border:1px solid #000; padding:1px 7px; font-size:9px; line-height:1.1;">
-      <strong>↑ N</strong><br/>NORTH
-    </div>
-  </div>
-  <div id="pCanvasWrap">
-    <svg id="pSvg" xmlns="http://www.w3.org/2000/svg"></svg>
-  </div>
-  <div id="pFooter">
-    <div class="p-leg-group">
-      <strong>LEGEND:</strong>
-      <span class="p-leg-item">
-        <svg width="14" height="12" viewBox="0 0 24 24"><line x1="0" y1="12" x2="24" y2="12" stroke="#000" stroke-width="2.5" stroke-dasharray="6,2,1.5,2"/></svg>
-        EB Boundary
-      </span>
-      <span class="p-leg-item">
-        <svg width="14" height="12" viewBox="0 0 24 24"><line x1="0" y1="10" x2="24" y2="10" stroke="#777" stroke-width="1.5"/><line x1="0" y1="14" x2="24" y2="14" stroke="#777" stroke-width="1.5"/></svg>
-        Road
-      </span>
-      <span class="p-leg-item">
-        <svg width="12" height="12" viewBox="0 0 24 24"><polygon points="12,2 22,20 2,20" fill="#fff" stroke="#000" stroke-width="2.2"/></svg>
-        Residential (Blank)
-      </span>
-      <span class="p-leg-item">
-        <svg width="12" height="12" viewBox="0 0 24 24">
-          <defs><pattern id="fHatch" width="5" height="5" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2="0" y2="5" stroke="#000" stroke-width="1.8"/></pattern></defs>
-          <polygon points="12,2 22,20 2,20" fill="url(#fHatch)" stroke="#000" stroke-width="2.2"/>
-        </svg>
-        Non-Residential (Shaded)
-      </span>
-    </div>
-    <div style="text-align:right; white-space:nowrap;">
-      Enumerator: ___________________ &nbsp; Supervisor: ___________________
-    </div>
-  </div>
+  <svg id="pSvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg>
 </div>
 
 <!-- Enumerate / Edit Modal -->
@@ -400,6 +365,7 @@
       <input type="text" id="notesField" placeholder="e.g. Come after 5 PM" />
     </div>
     <button class="btn-block" onclick="saveHome()">Save Structure</button>
+    <button class="btn-block orange" id="moveBtn" style="display:none;" onclick="startMoveSelected()">↔ Move Marker</button>
     <button class="btn-block danger" id="delBtn" style="display:none;" onclick="deleteHome()">Delete Structure</button>
   </div>
 </div>
@@ -408,7 +374,7 @@
 <div class="modal-backdrop" id="printModal">
   <div class="modal-sheet">
     <div class="modal-hdr">
-      <h3>Print Layout Map</h3>
+      <h3>Print Layout Picture</h3>
       <button class="close-btn" onclick="closeModal('printModal')">×</button>
     </div>
     <div class="form-group">
@@ -416,7 +382,7 @@
       <select id="printBlockSelect"></select>
     </div>
     <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">
-      Both options print on a single A4 landscape page with your KML boundary, blank/shaded triangles, and BN/CN numbers — without shop or church names.
+      Prints only the centered map picture at maximum size in landscape (no borders, no headers/footers, no shop or church names).
     </p>
     <button class="btn-block" id="btnPrintSketch" onclick="printSketch()">Without Google Maps (Sketch + Roads)</button>
     <button class="btn-block teal" id="btnPrintGmap" onclick="printWithGoogleMaps()">With Google Maps (No Shops/Churches)</button>
@@ -451,6 +417,7 @@
   let homes  = JSON.parse(localStorage.getItem(KEY_HOMES)  || '[]');
   let activeFilter = 'all';
   let selectedStatus = 'finished';
+  let movingHomeId = null;
   let userLatLng = null;
   let userAccuracy = null;
   let gpsMarker = null, gpsCircle = null;
@@ -606,7 +573,7 @@
     if (userLatLng) updateBlockBadge(userLatLng[0], userLatLng[1]);
   }
 
-  // --- Homes Rendering (Draggable Triangle: shaded=non-residential, blank=residential + BN/CN below) ---
+  // --- Homes Rendering (Locked by default; ONLY unlocked marker can be dragged) ---
   function statusColor(st) {
     if (st === 'finished') return '#16a34a';
     if (st === 'revisit') return '#ea580c';
@@ -634,32 +601,52 @@
 
       if (activeFilter !== 'all' && h.status !== activeFilter) return;
 
+      const isMoving = (movingHomeId === h.id);
       const color = statusColor(h.status);
       const bn = h.bldgNo || '-';
       const cn = h.censusNo || '-';
       const icon = L.divIcon({
-        className: 'census-marker',
+        className: 'census-marker' + (isMoving ? ' moving' : ''),
         html: `${buildTriangleSVG(i, h.useType, color)}<div class="census-lbl">BN: ${bn}<br/>CN: ${cn}</div>`,
         iconSize: [52, 42],
         iconAnchor: [26, 16]
       });
-      const m = L.marker([h.lat, h.lng], { icon, draggable: true }).addTo(homeLayerGroup);
-      m.on('click', () => openEditModal(h));
-      m.on('dragend', () => {
-        const ll = m.getLatLng();
-        h.lat = ll.lat;
-        h.lng = ll.lng;
-        h.block = findBlock(ll.lat, ll.lng) || 'Outside';
-        h.accuracy = 0;
-        h.updatedAt = new Date().toISOString();
-        localStorage.setItem(KEY_HOMES, JSON.stringify(homes));
-        showToast('Position updated & saved');
-      });
+      const m = L.marker([h.lat, h.lng], { icon, draggable: isMoving }).addTo(homeLayerGroup);
+      if (!isMoving) {
+        m.on('click', () => openEditModal(h));
+      } else {
+        m.on('dragend', () => {
+          const ll = m.getLatLng();
+          h.lat = ll.lat;
+          h.lng = ll.lng;
+          h.block = findBlock(ll.lat, ll.lng) || 'Outside';
+          h.accuracy = 0;
+          h.updatedAt = new Date().toISOString();
+          localStorage.setItem(KEY_HOMES, JSON.stringify(homes));
+          showToast('New position saved — tap Done when ready');
+        });
+      }
     });
     document.getElementById('cntAll').textContent = homes.length;
     document.getElementById('cntFin').textContent = cFin;
     document.getElementById('cntRev').textContent = cRev;
     document.getElementById('cntInc').textContent = cInc;
+  }
+
+  function startMoveSelected() {
+    const id = document.getElementById('editId').value;
+    if (!id) return;
+    movingHomeId = id;
+    closeModal('enumModal');
+    document.getElementById('moveBanner').classList.add('show');
+    renderHomes();
+  }
+
+  function finishMoveMode() {
+    movingHomeId = null;
+    document.getElementById('moveBanner').classList.remove('show');
+    renderHomes();
+    showToast('Marker locked');
   }
 
   function setFilter(f, el) {
@@ -671,6 +658,7 @@
 
   // --- Single Enumerate Button Action ---
   function enumerateAtGPS() {
+    if (movingHomeId) finishMoveMode();
     const btn = document.getElementById('enumerateBtn');
     if (userLatLng) {
       map.setView(userLatLng, Math.max(map.getZoom(), 18));
@@ -708,10 +696,10 @@
       badge.textContent = 'Adjusted manually on map';
       badge.className = 'acc-badge good';
     } else if (acc != null && isFinite(acc)) {
-      badge.textContent = `GPS accuracy: ±${acc}m` + (acc > 15 ? ' (drag pin if off)' : '');
+      badge.textContent = `GPS accuracy: ±${acc}m` + (acc > 15 ? ' (use Move Marker if off)' : '');
       badge.className = 'acc-badge ' + (acc <= 10 ? 'good' : acc <= 20 ? 'ok' : 'bad');
     } else {
-      badge.textContent = 'Drag marker on map to fine-tune';
+      badge.textContent = 'Use Move Marker to fine-tune';
       badge.className = 'acc-badge';
     }
   }
@@ -745,6 +733,7 @@
     setCoordDisplay(lat, lng, acc);
     document.getElementById('blockField').value = findBlock(lat, lng) || 'Outside';
     pickStatus('finished');
+    document.getElementById('moveBtn').style.display = 'none';
     document.getElementById('delBtn').style.display = 'none';
     document.getElementById('enumModal').classList.add('open');
   }
@@ -759,6 +748,7 @@
     setCoordDisplay(h.lat, h.lng, h.accuracy);
     document.getElementById('blockField').value = h.block || '';
     pickStatus(h.status || 'finished');
+    document.getElementById('moveBtn').style.display = 'block';
     document.getElementById('delBtn').style.display = 'block';
     document.getElementById('enumModal').classList.add('open');
   }
@@ -803,7 +793,7 @@
     closeModal('enumModal');
   }
 
-  // --- Print Modal & Two Print Modes ---
+  // --- Print Modal & Two Full-Page Borderless Modes ---
   function openPrintModal() {
     const sel = document.getElementById('printBlockSelect');
     sel.innerHTML = '<option value="ALL">All Loaded Blocks</option>';
@@ -822,7 +812,7 @@
     return { selectedBlocks, selectedHomes };
   }
 
-  // Option 1: Without Google Maps (Sketch SVG + OSM Road Lines)
+  // Option 1: Without Google Maps (Full-page centered SVG Sketch + OSM Road Lines)
   async function printSketch() {
     const val = document.getElementById('printBlockSelect').value;
     const btn = document.getElementById('btnPrintSketch');
@@ -847,8 +837,8 @@
       return;
     }
 
-    const padLat = Math.max((maxLat - minLat) * 0.10, 0.0004);
-    const padLng = Math.max((maxLng - minLng) * 0.10, 0.0004);
+    const padLat = Math.max((maxLat - minLat) * 0.05, 0.00025);
+    const padLng = Math.max((maxLng - minLng) * 0.05, 0.00025);
     minLat -= padLat; maxLat += padLat;
     minLng -= padLng; maxLng += padLng;
 
@@ -862,12 +852,13 @@
       console.warn('Road sketch fetch skipped:', err);
     }
 
-    const W = 1200, H = 760;
+    // Wide landscape viewBox matching A4/Letter aspect ratio so it fills the page
+    const W = 1400, H = 960;
     const midLatRad = ((minLat + maxLat) / 2) * Math.PI / 180;
     const cosLat = Math.cos(midLatRad);
     const geoW = (maxLng - minLng) * cosLat;
     const geoH = (maxLat - minLat);
-    const scale = Math.min((W - 40) / geoW, (H - 40) / geoH);
+    const scale = Math.min((W - 24) / geoW, (H - 24) / geoH);
     const offsetX = (W - geoW * scale) / 2;
     const offsetY = (H - geoH * scale) / 2;
 
@@ -890,16 +881,16 @@
       const isMajor = ['primary','secondary','tertiary','trunk','motorway'].includes(hw);
       const pts = r.geometry.map(g => proj(g.lat, g.lon).map(n => n.toFixed(1)).join(',')).join(' ');
       if (isMajor) {
-        svgParts.push(`<polyline points="${pts}" fill="none" stroke="#999" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`);
-        svgParts.push(`<polyline points="${pts}" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`);
+        svgParts.push(`<polyline points="${pts}" fill="none" stroke="#999" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`);
+        svgParts.push(`<polyline points="${pts}" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`);
       } else {
-        svgParts.push(`<polyline points="${pts}" fill="none" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`);
+        svgParts.push(`<polyline points="${pts}" fill="none" stroke="#b0b0b0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`);
       }
     });
 
     selectedBlocks.forEach(b => {
       const pts = b.coords.map(c => proj(c[0], c[1]).map(n => n.toFixed(1)).join(',')).join(' ');
-      svgParts.push(`<polygon points="${pts}" fill="none" stroke="#000" stroke-width="3.2" stroke-dasharray="12,4,2,4"/>`);
+      svgParts.push(`<polygon points="${pts}" fill="none" stroke="#000" stroke-width="3.4" stroke-dasharray="12,4,2,4"/>`);
     });
 
     selectedHomes.forEach(h => {
@@ -910,9 +901,9 @@
       const cn = h.censusNo || '-';
       svgParts.push(
         `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})">
-          <polygon points="0,-10 9,6 -9,6" fill="${fill}" stroke="#000" stroke-width="1.8" ${dash}/>
-          <text x="0" y="15" text-anchor="middle" font-family="Arial, sans-serif" font-size="8.5" font-weight="700" fill="#000">BN: ${bn}</text>
-          <text x="0" y="24" text-anchor="middle" font-family="Arial, sans-serif" font-size="8.5" font-weight="700" fill="#000">CN: ${cn}</text>
+          <polygon points="0,-11 10,7 -10,7" fill="${fill}" stroke="#000" stroke-width="2" ${dash}/>
+          <text x="0" y="17" text-anchor="middle" font-family="Arial, sans-serif" font-size="9.5" font-weight="700" fill="#000">BN: ${bn}</text>
+          <text x="0" y="27" text-anchor="middle" font-family="Arial, sans-serif" font-size="9.5" font-weight="700" fill="#000">CN: ${cn}</text>
         </g>`
       );
     });
@@ -920,9 +911,6 @@
     const pSvg = document.getElementById('pSvg');
     pSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     pSvg.innerHTML = svgParts.join('');
-
-    document.getElementById('pBlockName').textContent = val;
-    document.getElementById('pDate').textContent = new Date().toLocaleDateString('en-IN');
 
     document.body.classList.remove('print-gmap');
     document.body.classList.add('print-sketch');
@@ -936,16 +924,12 @@
     }, 250);
   }
 
-  // Option 2: With Google Maps (Clean road layer — no shops, churches, POIs)
+  // Option 2: With Google Maps (Full-page centered, NO borders, NO shops/churches)
   function printWithGoogleMaps() {
     const val = document.getElementById('printBlockSelect').value;
     const { selectedBlocks } = getBlockSelection(val);
     closeModal('printModal');
 
-    document.getElementById('pBlockName').textContent = val;
-    document.getElementById('pDate').textContent = new Date().toLocaleDateString('en-IN');
-
-    // Temporarily swap to Clean Google layer (no shops/churches/POIs)
     const prevLayerKey = layerKeys[currentLayerIdx];
     if (prevLayerKey !== 'Clean') {
       map.removeLayer(layers[prevLayerKey]);
@@ -963,7 +947,7 @@
 
     setTimeout(() => {
       map.invalidateSize();
-      if (targetBounds) map.fitBounds(targetBounds, { padding: [20, 20] });
+      if (targetBounds) map.fitBounds(targetBounds, { padding: [15, 15] });
       setTimeout(() => {
         window.print();
         document.body.classList.remove('print-gmap');
@@ -973,7 +957,7 @@
         }
         setTimeout(() => map.invalidateSize(), 150);
       }, 900);
-    }, 200);
+    }, 250);
   }
 
   // --- Settings & Export/Restore ---
@@ -1051,4 +1035,3 @@
 </script>
 </body>
 </html>
- 
