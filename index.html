@@ -51,30 +51,17 @@
     /* Map */
     #map { position: fixed; top: 52px; bottom: 0; left: 0; right: 0; z-index: 1; }
 
-    /* Bottom Floating Controls */
+    /* Single Bottom Enumerate Button */
     #fabWrap {
-      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 900;
-      display: flex; gap: 10px; align-items: center;
+      position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 900;
     }
     #enumerateBtn {
       background: var(--primary); color: #fff; border: none; border-radius: 999px;
-      padding: 13px 22px; font-size: 15px; font-weight: 700; cursor: pointer;
-      box-shadow: 0 4px 14px rgba(29,78,216,0.45); display: flex; align-items: center; gap: 6px;
+      padding: 14px 28px; font-size: 16px; font-weight: 700; cursor: pointer;
+      box-shadow: 0 4px 16px rgba(29,78,216,0.5); display: flex; align-items: center; gap: 8px;
+      white-space: nowrap;
     }
-    #enumerateBtn:active { transform: scale(0.97); }
-    .round-fab {
-      width: 46px; height: 46px; border-radius: 50%; border: none; background: #fff;
-      color: #0f172a; font-size: 18px; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,0.2);
-      display: flex; align-items: center; justify-content: center;
-    }
-
-    /* Pin-mode banner */
-    #pinBanner {
-      display: none; position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
-      z-index: 950; background: #0f172a; color: #fff; padding: 8px 14px; border-radius: 999px;
-      font-size: 13px; font-weight: 600; box-shadow: 0 4px 12px rgba(0,0,0,0.25); gap: 10px; align-items: center;
-    }
-    #pinBanner.show { display: flex; }
+    #enumerateBtn:active { transform: scale(0.96); }
 
     /* Collapsible Legend */
     #legendToggle {
@@ -112,7 +99,7 @@
     }
     .census-lbl {
       font-size: 10px; font-weight: 800; line-height: 1; padding: 1px 3px;
-      background: rgba(255,255,255,0.9); border: 1px solid rgba(0,0,0,0.25);
+      background: rgba(255,255,255,0.92); border: 1px solid rgba(0,0,0,0.25);
       border-radius: 3px; margin-bottom: 1px; white-space: nowrap; color: #0f172a;
     }
 
@@ -131,10 +118,17 @@
     .close-btn { border: none; background: #e2e8f0; border-radius: 50%; width: 30px; height: 30px; font-size: 16px; cursor: pointer; }
     .form-group { margin-bottom: 10px; }
     .form-group label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 4px; color: #334155; }
-    .form-group input, .form-group select, .form-group textarea {
+    .form-group input, .form-group select {
       width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px;
     }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .coord-box {
+      background: #f1f5f9; border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 10px; margin-bottom: 10px; display: flex; align-items: center;
+      justify-content: space-between; gap: 8px;
+    }
+    .coord-text { font-family: monospace; font-size: 13px; font-weight: 700; color: #0f172a; }
+    .coord-actions { display: flex; gap: 6px; }
     .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip {
       padding: 7px 10px; border-radius: 8px; border: 1.5px solid var(--border);
@@ -160,7 +154,7 @@
     #printHeader, #printFooter { display: none; }
     @media print {
       body, html { overflow: visible !important; background: #fff !important; }
-      #topbar, #fabWrap, #legendToggle, #legendPanel, #layerBtn, #pinBanner, .modal-backdrop, .leaflet-control-container {
+      #topbar, #fabWrap, #legendToggle, #legendPanel, #layerBtn, .modal-backdrop, .leaflet-control-container {
         display: none !important;
       }
       #printHeader {
@@ -192,12 +186,6 @@
     <button class="btn-sm print" onclick="openPrintModal()">🖨️ Print</button>
     <button class="btn-sm" onclick="openSettingsModal()">⚙️</button>
   </div>
-</div>
-
-<!-- Pin Mode Banner -->
-<div id="pinBanner">
-  <span>Tap anywhere on the map to place home</span>
-  <button class="btn-sm" onclick="cancelPinMode()">Cancel</button>
 </div>
 
 <!-- Map -->
@@ -235,14 +223,12 @@
 <!-- Map Layer Switcher -->
 <button id="layerBtn" onclick="cycleLayer()">Map: Google</button>
 
-<!-- Bottom FABs -->
+<!-- Single Bottom Enumerate Button -->
 <div id="fabWrap">
-  <button class="round-fab" title="Center GPS" onclick="centerGPS()">📍</button>
-  <button id="enumerateBtn" onclick="openEnumerateModal()">+ Enumerate</button>
-  <button class="round-fab" title="Add by Map Pin" onclick="startPinMode()">📌</button>
+  <button id="enumerateBtn" onclick="enumerateAtGPS()">📍 Enumerate</button>
 </div>
 
-<!-- Print Layout Header/Footer -->
+<!-- Print Layout Header/Footer (No Lat/Lon anywhere) -->
 <div id="printHeader">
   <div>
     <strong style="font-size:14px;">CENSUS OF INDIA 2027 — LAYOUT MAP (Population Enumeration)</strong><br/>
@@ -278,6 +264,18 @@
       <button class="close-btn" onclick="closeModal('enumModal')">×</button>
     </div>
     <input type="hidden" id="editId" />
+    <input type="hidden" id="latField" />
+    <input type="hidden" id="lngField" />
+
+    <!-- Saved Location Box with Copy & Open in Google Maps -->
+    <div class="coord-box">
+      <span class="coord-text" id="coordDisplay">--, --</span>
+      <div class="coord-actions">
+        <button type="button" class="btn-sm" id="copyCoordBtn" onclick="copyCoords()">Copy</button>
+        <button type="button" class="btn-sm primary" onclick="openGoogleMaps()">Maps ↗</button>
+      </div>
+    </div>
+
     <div class="grid-2">
       <div class="form-group">
         <label>Building No.</label>
@@ -315,16 +313,6 @@
         <button type="button" class="chip st-incomplete" data-st="incomplete" onclick="pickStatus('incomplete')">Incomplete</button>
       </div>
     </div>
-    <div class="grid-2">
-      <div class="form-group">
-        <label>Latitude</label>
-        <input type="text" id="latField" readonly />
-      </div>
-      <div class="form-group">
-        <label>Longitude</label>
-        <input type="text" id="lngField" readonly />
-      </div>
-    </div>
     <div class="form-group">
       <label>Block (auto-detected)</label>
       <input type="text" id="blockField" placeholder="Outside / Unknown" />
@@ -350,7 +338,7 @@
       <select id="printBlockSelect"></select>
     </div>
     <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">
-      The map will zoom cleanly to the selected block with Google Roads, your enumerated shapes/numbers, North arrow, legend, and signature lines.
+      Prints the selected block with Google Roads, your enumerated shapes/numbers, North arrow, legend, and signature lines (no lat/lon coordinates).
     </p>
     <button class="btn-block" onclick="executePrint()">Print / Save PDF</button>
   </div>
@@ -384,7 +372,6 @@
   let homes  = JSON.parse(localStorage.getItem(KEY_HOMES)  || '[]');
   let activeFilter = 'all';
   let selectedStatus = 'finished';
-  let pinMode = false;
   let userLatLng = null;
   let gpsMarker = null, gpsCircle = null;
   let kmlLayerGroup = L.layerGroup();
@@ -409,7 +396,7 @@
     document.getElementById('layerBtn').textContent = 'Map: ' + layerKeys[currentLayerIdx];
   }
 
-  // --- GPS Tracking ---
+  // --- Live GPS Tracking ---
   if (navigator.geolocation) {
     navigator.geolocation.watchPosition(pos => {
       const { latitude, longitude, accuracy } = pos.coords;
@@ -423,11 +410,6 @@
       }
       updateBlockBadge(latitude, longitude);
     }, () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
-  }
-
-  function centerGPS() {
-    if (userLatLng) map.setView(userLatLng, 18);
-    else alert('Waiting for GPS signal...');
   }
 
   // --- Point in Polygon ---
@@ -585,24 +567,60 @@
     renderHomes();
   }
 
-  // --- Enumerate / Edit / Pin Mode ---
-  function startPinMode() {
-    pinMode = true;
-    document.getElementById('pinBanner').classList.add('show');
+  // --- Single Enumerate Button Action (Uses current GPS location) ---
+  function enumerateAtGPS() {
+    const btn = document.getElementById('enumerateBtn');
+    if (userLatLng) {
+      map.setView(userLatLng, Math.max(map.getZoom(), 18));
+      openEnumerateModal(userLatLng[0], userLatLng[1]);
+      return;
+    }
+    if (!navigator.geolocation) {
+      alert('GPS is not supported on this device.');
+      return;
+    }
+    btn.textContent = 'Getting GPS...';
+    navigator.geolocation.getCurrentPosition(pos => {
+      btn.textContent = '📍 Enumerate';
+      const { latitude, longitude } = pos.coords;
+      userLatLng = [latitude, longitude];
+      map.setView(userLatLng, 18);
+      openEnumerateModal(latitude, longitude);
+    }, () => {
+      btn.textContent = '📍 Enumerate';
+      alert('Could not get GPS location. Make sure Location is turned on.');
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
   }
-  function cancelPinMode() {
-    pinMode = false;
-    document.getElementById('pinBanner').classList.remove('show');
+
+  function setCoordDisplay(lat, lng) {
+    const latStr = Number(lat).toFixed(6);
+    const lngStr = Number(lng).toFixed(6);
+    document.getElementById('latField').value = latStr;
+    document.getElementById('lngField').value = lngStr;
+    document.getElementById('coordDisplay').textContent = `${latStr}, ${lngStr}`;
+    document.getElementById('copyCoordBtn').textContent = 'Copy';
   }
-  map.on('click', e => {
-    if (!pinMode) return;
-    cancelPinMode();
-    openEnumerateModal(e.latlng.lat, e.latlng.lng);
-  });
+
+  function copyCoords() {
+    const txt = document.getElementById('coordDisplay').textContent;
+    if (!txt || txt.includes('--')) return;
+    navigator.clipboard.writeText(txt).then(() => {
+      const btn = document.getElementById('copyCoordBtn');
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+    }).catch(() => {
+      prompt('Copy these coordinates:', txt);
+    });
+  }
+
+  function openGoogleMaps() {
+    const lat = document.getElementById('latField').value;
+    const lng = document.getElementById('lngField').value;
+    if (!lat || !lng) return;
+    window.open(`https://www.google.com/maps?q=${lat},${lng}`, '_blank');
+  }
 
   function openEnumerateModal(lat, lng) {
-    const useLat = lat ?? (userLatLng ? userLatLng[0] : map.getCenter().lat);
-    const useLng = lng ?? (userLatLng ? userLatLng[1] : map.getCenter().lng);
     document.getElementById('enumModalTitle').textContent = 'Enumerate Structure';
     document.getElementById('editId').value = '';
     document.getElementById('bldgNo').value = '';
@@ -610,24 +628,22 @@
     document.getElementById('structType').value = 'pucca';
     document.getElementById('useType').value = 'residence';
     document.getElementById('notesField').value = '';
-    document.getElementById('latField').value = useLat.toFixed(6);
-    document.getElementById('lngField').value = useLng.toFixed(6);
-    document.getElementById('blockField').value = findBlock(useLat, useLng) || 'Outside';
+    setCoordDisplay(lat, lng);
+    document.getElementById('blockField').value = findBlock(lat, lng) || 'Outside';
     pickStatus('finished');
     document.getElementById('delBtn').style.display = 'none';
     document.getElementById('enumModal').classList.add('open');
   }
 
   function openEditModal(h) {
-    document.getElementById('enumModalTitle').textContent = 'Edit / Update Status';
+    document.getElementById('enumModalTitle').textContent = 'Structure Details';
     document.getElementById('editId').value = h.id;
     document.getElementById('bldgNo').value = h.bldgNo || '';
     document.getElementById('censusNo').value = h.censusNo || '';
     document.getElementById('structType').value = h.structType || 'pucca';
     document.getElementById('useType').value = h.useType || 'residence';
     document.getElementById('notesField').value = h.notes || '';
-    document.getElementById('latField').value = Number(h.lat).toFixed(6);
-    document.getElementById('lngField').value = Number(h.lng).toFixed(6);
+    setCoordDisplay(h.lat, h.lng);
     document.getElementById('blockField').value = h.block || '';
     pickStatus(h.status || 'finished');
     document.getElementById('delBtn').style.display = 'block';
