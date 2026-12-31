@@ -49,7 +49,7 @@
     .btn-sm.print { background: #0d9488; }
 
     /* Map */
-    #map { position: fixed; top: 52px; bottom: 0; left: 0; right: 0; z-index: 1; }
+    #map { position: fixed; top: 52px; bottom: 0; left: 0; right: 0; z-index: 1; background: #ffffff; }
 
     /* Single Bottom Enumerate Button */
     #fabWrap {
@@ -93,14 +93,14 @@
       box-shadow: 0 2px 6px rgba(0,0,0,0.12);
     }
 
-    /* Building Marker */
+    /* Building Marker: Triangle + Small BN/CN Below */
     .census-marker {
-      display: flex; flex-direction: column; align-items: center; pointer-events: auto;
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-start; pointer-events: auto;
     }
     .census-lbl {
-      font-size: 10px; font-weight: 800; line-height: 1; padding: 1px 3px;
-      background: rgba(255,255,255,0.92); border: 1px solid rgba(0,0,0,0.25);
-      border-radius: 3px; margin-bottom: 1px; white-space: nowrap; color: #0f172a;
+      font-size: 8px; font-weight: 700; line-height: 1.15; text-align: center;
+      color: #000000; background: rgba(255,255,255,0.88);
+      padding: 0 2px; border-radius: 2px; margin-top: 1px; white-space: nowrap;
     }
 
     /* Modals */
@@ -150,32 +150,91 @@
     .stat-num { font-size: 18px; font-weight: 800; }
     .stat-lbl { font-size: 11px; color: var(--muted); }
 
-    /* Print Layout Header & Footer (hidden on screen, shown when printing) */
+    /* Print Layout: Strict 1-Page Landscape Sketch */
     #printHeader, #printFooter { display: none; }
+    #printWrapper { display: contents; }
+
     @media print {
-      body, html { overflow: visible !important; background: #fff !important; }
+      @page {
+        size: landscape;
+        margin: 5mm;
+      }
+      html, body {
+        width: 100% !important;
+        height: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+        background: #ffffff !important;
+      }
       #topbar, #fabWrap, #legendToggle, #legendPanel, #layerBtn, .modal-backdrop, .leaflet-control-container {
         display: none !important;
       }
+      #printWrapper {
+        display: flex !important;
+        flex-direction: column !important;
+        width: 100% !important;
+        height: 98vh !important;
+        max-height: 98vh !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+        gap: 4px !important;
+      }
       #printHeader {
-        display: flex !important; justify-content: space-between; align-items: center;
-        border: 2px solid #000; padding: 6px 10px; margin-bottom: 6px; font-size: 11px;
+        display: flex !important;
+        flex: 0 0 auto !important;
+        justify-content: space-between;
+        align-items: center;
+        border: 1.5px solid #000;
+        padding: 4px 10px;
+        font-size: 11px;
+        background: #fff;
       }
       #map {
-        position: relative !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
-        width: 100% !important; height: 175mm !important; border: 2px solid #000 !important;
+        position: relative !important;
+        flex: 1 1 auto !important;
+        top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        border: 1.5px solid #000 !important;
+        background: #ffffff !important;
+      }
+      /* Convert map tiles to clean grayscale road-sketch style when printing */
+      .leaflet-tile-pane {
+        filter: grayscale(100%) contrast(160%) brightness(115%) !important;
+        opacity: 0.45 !important;
       }
       #printFooter {
-        display: grid !important; grid-template-columns: 2fr 1fr; gap: 10px;
-        border: 2px solid #000; padding: 6px 10px; margin-top: 6px; font-size: 10px;
+        display: flex !important;
+        flex: 0 0 auto !important;
+        justify-content: space-between;
+        align-items: center;
+        border: 1.5px solid #000;
+        padding: 4px 10px;
+        font-size: 10px;
+        background: #fff;
       }
-      .p-legend { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+      .p-legend { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
       .p-leg-item { display: inline-flex; align-items: center; gap: 4px; }
+      .census-lbl {
+        background: rgba(255,255,255,0.95) !important;
+        color: #000 !important;
+        font-size: 7.5px !important;
+      }
     }
-    @page { size: A4 landscape; margin: 8mm; }
   </style>
 </head>
 <body>
+
+<!-- Global SVG Hatch Pattern for Shaded Non-Residential Triangles -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <pattern id="hatchPattern" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="4" stroke="#000000" stroke-width="2" />
+    </pattern>
+  </defs>
+</svg>
 
 <!-- Top Bar -->
 <div id="topbar">
@@ -188,10 +247,42 @@
   </div>
 </div>
 
-<!-- Map -->
-<div id="map"></div>
+<!-- Wrapper for clean 1-page Landscape print -->
+<div id="printWrapper">
+  <div id="printHeader">
+    <div>
+      <strong style="font-size:13px;">CENSUS OF INDIA 2027 — LAYOUT MAP (Population Enumeration)</strong><br/>
+      <span>Block / EB No: <strong id="pBlockName">ALL BLOCKS</strong></span> &nbsp;|&nbsp;
+      <span>Date: <span id="pDate"></span></span>
+    </div>
+    <div style="text-align:center; border:1px solid #000; padding:1px 8px; line-height:1.1;">
+      <strong>↑ N</strong><br/><small style="font-size:8px;">NORTH</small>
+    </div>
+  </div>
 
-<!-- Legend Toggle & Panel -->
+  <!-- Map -->
+  <div id="map"></div>
+
+  <div id="printFooter">
+    <div class="p-legend">
+      <strong>LEGEND:</strong>
+      <span class="p-leg-item">
+        <svg width="14" height="14" viewBox="0 0 24 24"><polygon points="12,3 22,21 2,21" fill="#ffffff" stroke="#000" stroke-width="2.5"/></svg>
+        Residential
+      </span>
+      <span class="p-leg-item">
+        <svg width="14" height="14" viewBox="0 0 24 24"><polygon points="12,3 22,21 2,21" fill="url(#hatchPattern)" stroke="#000" stroke-width="2.5"/></svg>
+        Non-Residential (Shaded)
+      </span>
+      <span class="p-leg-item"><span style="display:inline-block;width:16px;border-top:2px dashed #000;"></span> EB Boundary</span>
+    </div>
+    <div style="text-align:right; line-height:1.4; font-size:9px;">
+      Enumerator: ___________________ &nbsp;&nbsp; Supervisor: ___________________
+    </div>
+  </div>
+</div>
+
+<!-- Legend Toggle & Panel (Screen only) -->
 <button id="legendToggle" onclick="document.getElementById('legendPanel').classList.toggle('open')">Legend</button>
 <div id="legendPanel">
   <div class="legend-title">Filter Status</div>
@@ -199,22 +290,14 @@
   <div class="legend-item" data-filter="finished" onclick="setFilter('finished', this)"><span class="dot" style="background:var(--finished)"></span> Finished (<span id="cntFin">0</span>)</div>
   <div class="legend-item" data-filter="revisit" onclick="setFilter('revisit', this)"><span class="dot" style="background:var(--revisit)"></span> Revisit Needed (<span id="cntRev">0</span>)</div>
   <div class="legend-item" data-filter="incomplete" onclick="setFilter('incomplete', this)"><span class="dot" style="background:var(--incomplete)"></span> Incomplete (<span id="cntInc">0</span>)</div>
-  <div class="legend-title">Census 2027 Shapes</div>
+  <div class="legend-title">Symbols</div>
   <div class="legend-item">
-    <svg width="16" height="16"><rect x="2" y="2" width="12" height="12" fill="none" stroke="#000" stroke-width="2"/></svg>
-    Pucca Residential
+    <svg width="16" height="16" viewBox="0 0 24 24"><polygon points="12,3 22,21 2,21" fill="#ffffff" stroke="#000" stroke-width="2.5"/></svg>
+    Residential (Blank)
   </div>
   <div class="legend-item">
-    <svg width="16" height="16"><rect x="2" y="2" width="12" height="12" fill="#000"/></svg>
-    Pucca Non-Residential
-  </div>
-  <div class="legend-item">
-    <svg width="16" height="16"><polygon points="8,2 14,14 2,14" fill="none" stroke="#000" stroke-width="2"/></svg>
-    Kutcha Residential
-  </div>
-  <div class="legend-item">
-    <svg width="16" height="16"><polygon points="8,2 14,14 2,14" fill="#000"/></svg>
-    Kutcha Non-Residential
+    <svg width="16" height="16" viewBox="0 0 24 24"><polygon points="12,3 22,21 2,21" fill="url(#hatchPattern)" stroke="#000" stroke-width="2.5"/></svg>
+    Non-Residential (Shaded)
   </div>
   <div class="legend-title">Loaded KML Blocks</div>
   <div id="kmlBlockList" style="font-size:11px; color:#334155;">None uploaded yet</div>
@@ -226,34 +309,6 @@
 <!-- Single Bottom Enumerate Button -->
 <div id="fabWrap">
   <button id="enumerateBtn" onclick="enumerateAtGPS()">📍 Enumerate</button>
-</div>
-
-<!-- Print Layout Header/Footer (No Lat/Lon anywhere) -->
-<div id="printHeader">
-  <div>
-    <strong style="font-size:14px;">CENSUS OF INDIA 2027 — LAYOUT MAP (Population Enumeration)</strong><br/>
-    <span>Block / EB No: <strong id="pBlockName">ALL BLOCKS</strong></span> &nbsp;|&nbsp;
-    <span>Date: <span id="pDate"></span></span>
-  </div>
-  <div style="text-align:center; border:1px solid #000; padding:2px 8px;">
-    <strong>↑ N</strong><br/><small>NORTH</small>
-  </div>
-</div>
-<div id="printFooter">
-  <div class="p-legend">
-    <strong>LEGEND:</strong>
-    <span class="p-leg-item"><svg width="12" height="12"><rect x="1" y="1" width="10" height="10" fill="none" stroke="#000" stroke-width="1.5"/></svg> Pucca Res.</span>
-    <span class="p-leg-item"><svg width="12" height="12"><rect x="1" y="1" width="10" height="10" fill="#000"/></svg> Pucca Non-Res.</span>
-    <span class="p-leg-item"><svg width="12" height="12"><polygon points="6,1 11,11 1,11" fill="none" stroke="#000" stroke-width="1.5"/></svg> Kutcha Res.</span>
-    <span class="p-leg-item"><svg width="12" height="12"><polygon points="6,1 11,11 1,11" fill="#000"/></svg> Kutcha Non-Res.</span>
-    <span class="p-leg-item"><span class="dot" style="background:var(--finished);width:9px;height:9px;"></span> Finished</span>
-    <span class="p-leg-item"><span class="dot" style="background:var(--revisit);width:9px;height:9px;"></span> Revisit</span>
-    <span class="p-leg-item"><span class="dot" style="background:var(--incomplete);width:9px;height:9px;"></span> Incomplete</span>
-  </div>
-  <div style="text-align:right; line-height:1.6;">
-    Name & Sig. of Enumerator: ___________________<br/>
-    Name & Sig. of Supervisor: ___________________
-  </div>
 </div>
 
 <!-- Enumerate / Edit Modal -->
@@ -278,32 +333,23 @@
 
     <div class="grid-2">
       <div class="form-group">
-        <label>Building No.</label>
-        <input type="text" id="bldgNo" placeholder="e.g. 001" />
+        <label>Building No. (BN)</label>
+        <input type="text" id="bldgNo" placeholder="e.g. 333/45" />
       </div>
       <div class="form-group">
-        <label>Census House No.</label>
-        <input type="text" id="censusNo" placeholder="e.g. 001(1)" />
+        <label>Census No. (CN)</label>
+        <input type="text" id="censusNo" placeholder="e.g. 66/1" />
       </div>
     </div>
-    <div class="grid-2">
-      <div class="form-group">
-        <label>Structure Type</label>
-        <select id="structType">
-          <option value="pucca">Pucca (Square)</option>
-          <option value="kutcha">Kutcha (Triangle)</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label>Occupancy / Use</label>
-        <select id="useType">
-          <option value="residence">Residence</option>
-          <option value="nonresidence">Non-Residence</option>
-          <option value="vacant">Vacant</option>
-          <option value="locked">Locked</option>
-          <option value="demolished">Demolished</option>
-        </select>
-      </div>
+    <div class="form-group">
+      <label>Occupancy / Use</label>
+      <select id="useType">
+        <option value="residence">Residence (Blank Triangle)</option>
+        <option value="nonresidence">Non-Residence (Shaded Triangle)</option>
+        <option value="vacant">Vacant</option>
+        <option value="locked">Locked</option>
+        <option value="demolished">Demolished</option>
+      </select>
     </div>
     <div class="form-group">
       <label>Visit Status</label>
@@ -330,15 +376,22 @@
 <div class="modal-backdrop" id="printModal">
   <div class="modal-sheet">
     <div class="modal-hdr">
-      <h3>Print Layout Map</h3>
+      <h3>Print Sketch Layout Map</h3>
       <button class="close-btn" onclick="closeModal('printModal')">×</button>
     </div>
     <div class="form-group">
       <label>Select Enumeration Block to Print</label>
       <select id="printBlockSelect"></select>
     </div>
+    <div class="form-group">
+      <label>Background Roads</label>
+      <select id="printBgMode">
+        <option value="roads">Light Grayscale Road Sketch</option>
+        <option value="blank">Pure Blank White (No Map Tiles)</option>
+      </select>
+    </div>
     <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">
-      Prints the selected block with Google Roads, your enumerated shapes/numbers, North arrow, legend, and signature lines (no lat/lon coordinates).
+      Fits cleanly onto <strong>1 Landscape page</strong> with your KML boundary, triangles (shaded = non-res, blank = res), and BN/CN labels below each triangle.
     </p>
     <button class="btn-block" onclick="executePrint()">Print / Save PDF</button>
   </div>
@@ -376,11 +429,13 @@
   let gpsMarker = null, gpsCircle = null;
   let kmlLayerGroup = L.layerGroup();
   let homeLayerGroup = L.layerGroup();
+  let printingMode = false;
 
   // --- Map Setup ---
+  // Google Roads (no labels/POIs when in print sketch mode)
   const layers = {
     'Google': L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', { maxZoom: 21, attribution: 'Google' }),
-    'Hybrid': L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { maxZoom: 21, attribution: 'Google' }),
+    'Roads':  L.tileLayer('https://mt1.google.com/vt/lyrs=m&apistyle=s.t%3A2%7Cp.v%3Aoff%2Cs.t%3A3%7Cs.e%3Al%7Cp.v%3Aoff%2Cs.t%3A1%7Cs.e%3Al%7Cp.v%3Aoff&x={x}&y={y}&z={z}', { maxZoom: 21, attribution: 'Google Roads' }),
     'OSM':    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20, attribution: 'OSM' })
   };
   let layerKeys = Object.keys(layers), currentLayerIdx = 0;
@@ -498,8 +553,17 @@
     }
     listEl.innerHTML = '';
     blocks.forEach(b => {
-      const poly = L.polygon(b.coords, { color: b.color || '#ea580c', weight: 3, fillOpacity: 0.08 }).addTo(kmlLayerGroup);
-      poly.bindTooltip(b.desc ? `${b.name} (${b.desc})` : b.name, { permanent: true, direction: 'center', opacity: 0.85 });
+      const polyColor = printingMode ? '#000000' : (b.color || '#ea580c');
+      const dashArray = printingMode ? '8, 4, 2, 4' : null;
+      const poly = L.polygon(b.coords, {
+        color: polyColor,
+        weight: printingMode ? 2.5 : 3,
+        dashArray,
+        fillOpacity: printingMode ? 0 : 0.08
+      }).addTo(kmlLayerGroup);
+      if (!printingMode) {
+        poly.bindTooltip(b.desc ? `${b.name} (${b.desc})` : b.name, { permanent: true, direction: 'center', opacity: 0.85 });
+      }
       allBounds.push(poly.getBounds());
       const row = document.createElement('div');
       row.className = 'legend-item';
@@ -515,22 +579,20 @@
     if (userLatLng) updateBlockBadge(userLatLng[0], userLatLng[1]);
   }
 
-  // --- Homes Rendering ---
+  // --- Homes Rendering (Triangle only: Shaded = Non-Res, Blank = Res, BN/CN below) ---
   function statusColor(st) {
+    if (printingMode) return '#000000';
     if (st === 'finished') return '#16a34a';
     if (st === 'revisit') return '#ea580c';
     return '#eab308';
   }
 
-  function buildShapeSVG(structType, useType, color) {
-    const filled = useType === 'nonresidence';
-    const fill = filled ? color : '#ffffff';
-    const stroke = (useType === 'demolished') ? '#dc2626' : color;
+  function buildTriangleSVG(useType, color) {
+    const isNonRes = useType === 'nonresidence';
+    const fill = isNonRes ? 'url(#hatchPattern)' : '#ffffff';
+    const stroke = (useType === 'demolished' && !printingMode) ? '#dc2626' : color;
     const dash = (useType === 'vacant' || useType === 'locked') ? 'stroke-dasharray="3,2"' : '';
-    if (structType === 'kutcha') {
-      return `<svg width="22" height="22" viewBox="0 0 24 24"><polygon points="12,2 22,20 2,20" fill="${fill}" stroke="${stroke}" stroke-width="2.5" ${dash}/></svg>`;
-    }
-    return `<svg width="20" height="20" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" fill="${fill}" stroke="${stroke}" stroke-width="2.5" ${dash}/></svg>`;
+    return `<svg width="16" height="16" viewBox="0 0 24 24"><polygon points="12,2 22,20 2,20" fill="${fill}" stroke="${stroke}" stroke-width="2.5" ${dash}/></svg>`;
   }
 
   function renderHomes() {
@@ -541,15 +603,20 @@
       else if (h.status === 'revisit') cRev++;
       else cInc++;
 
-      if (activeFilter !== 'all' && h.status !== activeFilter) return;
+      if (!printingMode && activeFilter !== 'all' && h.status !== activeFilter) return;
 
       const color = statusColor(h.status);
-      const lblText = [h.bldgNo, h.censusNo ? `(${h.censusNo})` : ''].filter(Boolean).join(' ') || '?';
+      const bnLine = h.bldgNo ? `BN: ${h.bldgNo}` : '';
+      const cnLine = h.censusNo ? `CN: ${h.censusNo}` : '';
+      const lblHTML = (bnLine || cnLine)
+        ? `<div class="census-lbl">${bnLine}${bnLine && cnLine ? '<br/>' : ''}${cnLine}</div>`
+        : '';
+
       const icon = L.divIcon({
         className: 'census-marker',
-        html: `<div class="census-lbl">${lblText}</div>${buildShapeSVG(h.structType, h.useType, color)}`,
-        iconSize: [44, 38],
-        iconAnchor: [22, 26]
+        html: `${buildTriangleSVG(h.useType, color)}${lblHTML}`,
+        iconSize: [52, 36],
+        iconAnchor: [26, 8]
       });
       const m = L.marker([h.lat, h.lng], { icon }).addTo(homeLayerGroup);
       m.on('click', () => openEditModal(h));
@@ -625,7 +692,6 @@
     document.getElementById('editId').value = '';
     document.getElementById('bldgNo').value = '';
     document.getElementById('censusNo').value = '';
-    document.getElementById('structType').value = 'pucca';
     document.getElementById('useType').value = 'residence';
     document.getElementById('notesField').value = '';
     setCoordDisplay(lat, lng);
@@ -640,7 +706,6 @@
     document.getElementById('editId').value = h.id;
     document.getElementById('bldgNo').value = h.bldgNo || '';
     document.getElementById('censusNo').value = h.censusNo || '';
-    document.getElementById('structType').value = h.structType || 'pucca';
     document.getElementById('useType').value = h.useType || 'residence';
     document.getElementById('notesField').value = h.notes || '';
     setCoordDisplay(h.lat, h.lng);
@@ -663,7 +728,6 @@
       id,
       bldgNo: document.getElementById('bldgNo').value.trim(),
       censusNo: document.getElementById('censusNo').value.trim(),
-      structType: document.getElementById('structType').value,
       useType: document.getElementById('useType').value,
       status: selectedStatus,
       lat: parseFloat(document.getElementById('latField').value),
@@ -689,7 +753,7 @@
     closeModal('enumModal');
   }
 
-  // --- Print Layout ---
+  // --- Print Sketch Layout ---
   function openPrintModal() {
     const sel = document.getElementById('printBlockSelect');
     sel.innerHTML = '<option value="ALL">All Loaded Blocks</option>';
@@ -704,9 +768,23 @@
 
   function executePrint() {
     const val = document.getElementById('printBlockSelect').value;
+    const bgMode = document.getElementById('printBgMode').value;
     closeModal('printModal');
+
     document.getElementById('pBlockName').textContent = val;
     document.getElementById('pDate').textContent = new Date().toLocaleDateString('en-IN');
+
+    // Temporarily switch to clean print sketch mode
+    const prevLayerKey = layerKeys[currentLayerIdx];
+    printingMode = true;
+    map.removeLayer(layers[prevLayerKey]);
+    if (bgMode === 'roads') {
+      map.addLayer(layers['Roads']);
+    }
+    if (gpsMarker) map.removeLayer(gpsMarker);
+    if (gpsCircle) map.removeLayer(gpsCircle);
+    renderBlocks(false);
+    renderHomes();
 
     let targetBounds = null;
     if (val === 'ALL' && blocks.length) {
@@ -716,11 +794,25 @@
       const blk = blocks.find(b => b.name === val);
       if (blk) targetBounds = L.polygon(blk.coords).getBounds();
     }
-    if (targetBounds) map.fitBounds(targetBounds, { padding: [20, 20] });
+    if (targetBounds) {
+      map.fitBounds(targetBounds, { padding: [15, 15] });
+    }
+
     setTimeout(() => {
       map.invalidateSize();
       window.print();
-    }, 600);
+      // Restore normal view after print dialog closes
+      setTimeout(() => {
+        printingMode = false;
+        map.removeLayer(layers['Roads']);
+        map.addLayer(layers[prevLayerKey]);
+        if (gpsMarker) gpsMarker.addTo(map);
+        if (gpsCircle) gpsCircle.addTo(map);
+        renderBlocks(false);
+        renderHomes();
+        map.invalidateSize();
+      }, 400);
+    }, 650);
   }
 
   // --- Settings & Export/Restore ---
@@ -733,9 +825,9 @@
   function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
   function exportCSV() {
-    const headers = ['BuildingNo','CensusNo','Block','StructureType','UseType','Status','Lat','Lng','Notes','UpdatedAt'];
+    const headers = ['BuildingNo','CensusNo','Block','UseType','Status','Lat','Lng','Notes','UpdatedAt'];
     const rows = homes.map(h => headers.map(k => {
-      const mapKey = { BuildingNo:'bldgNo', CensusNo:'censusNo', Block:'block', StructureType:'structType', UseType:'useType', Status:'status', Lat:'lat', Lng:'lng', Notes:'notes', UpdatedAt:'updatedAt' }[k];
+      const mapKey = { BuildingNo:'bldgNo', CensusNo:'censusNo', Block:'block', UseType:'useType', Status:'status', Lat:'lat', Lng:'lng', Notes:'notes', UpdatedAt:'updatedAt' }[k];
       return `"${String(h[mapKey] ?? '').replace(/"/g, '""')}"`;
     }).join(','));
     downloadBlob([headers.join(','), ...rows].join('\n'), 'census_phase2_homes.csv', 'text/csv');
