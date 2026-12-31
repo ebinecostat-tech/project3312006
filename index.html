@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Census 2027 Phase 2 — Layout & Enumerator</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #1d4ed8;
+      --finished: #16a34a;
+      --revisit: #ea580c;
+      --incomplete: #eab308;
+      --border: #cbd5e1;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body, html { height: 100%; font-family: system-ui, -apple-system, sans-serif; color: var(--text); background: var(--bg); overflow: hidden; }
+
+    /* Top Bar */
+    #topbar {
+      position: fixed; top: 0; left: 0; right: 0; height: 52px; z-index: 1000;
+      background: #0f172a; color: #fff; display: flex; align-items: center;
+      justify-content: space-between; padding: 0 10px; gap: 6px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    }
+    #blockBadge {
+      font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 6px;
+      background: #334155; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px;
+    }
+    #blockBadge.inside { background: #15803d; }
+    #blockBadge.outside { background: #b91c1c; }
+    .top-actions { display: flex; gap: 5px; align-items: center; }
+    .btn-sm {
+      border: none; border-radius: 6px; padding: 6px 9px; font-size: 12px; font-weight: 600;
+      cursor: pointer; background: #334155; color: #fff; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .btn-sm:active { opacity: 0.8; }
+    .btn-sm.primary { background: #2563eb; }
+    .btn-sm.print { background: #0d9488; }
+
+    /* Map */
+    #map { position: fixed; top: 52px; bottom: 0; left: 0; right: 0; z-index: 1; }
+
+    /* Bottom Floating Controls */
+    #fabWrap {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 900;
+      display: flex; gap: 10px; align-items: center;
+    }
+    #enumerateBtn {
+      background: var(--primary); color: #fff; border: none; border-radius: 999px;
+      padding: 13px 22px; font-size: 15px; font-weight: 700; cursor: pointer;
+      box-shadow: 0 4px 14px rgba(29,78,216,0.45); display: flex; align-items: center; gap: 6px;
+    }
+    #enumerateBtn:active { transform: scale(0.97); }
+    .round-fab {
+      width: 46px; height: 46px; border-radius: 50%; border: none; background: #fff;
+      color: #0f172a; font-size: 18px; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    /* Pin-mode banner */
+    #pinBanner {
+      display: none; position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
+      z-index: 950; background: #0f172a; color: #fff; padding: 8px 14px; border-radius: 999px;
+      font-size: 13px; font-weight: 600; box-shadow: 0 4px 12px rgba(0,0,0,0.25); gap: 10px; align-items: center;
+    }
+    #pinBanner.show { display: flex; }
+
+    /* Collapsible Legend */
+    #legendToggle {
+      position: fixed; top: 62px; left: 10px; z-index: 850;
+      background: #fff; border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+    #legendPanel {
+      display: none; position: fixed; top: 96px; left: 10px; z-index: 850;
+      background: #fff; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px; width: 220px; max-height: 55vh; overflow-y: auto;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.18); font-size: 12px;
+    }
+    #legendPanel.open { display: block; }
+    .legend-title { font-weight: 700; margin: 6px 0 4px; color: #0f172a; font-size: 11px; text-transform: uppercase; }
+    .legend-item {
+      display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px; cursor: pointer;
+    }
+    .legend-item:hover { background: #f1f5f9; }
+    .legend-item.active { background: #dbeafe; font-weight: 700; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex-shrink: 0; border: 1px solid rgba(0,0,0,0.2); }
+
+    /* Layer switcher */
+    #layerBtn {
+      position: fixed; top: 62px; right: 10px; z-index: 850;
+      background: #fff; border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+
+    /* Building Marker */
+    .census-marker {
+      display: flex; flex-direction: column; align-items: center; pointer-events: auto;
+    }
+    .census-lbl {
+      font-size: 10px; font-weight: 800; line-height: 1; padding: 1px 3px;
+      background: rgba(255,255,255,0.9); border: 1px solid rgba(0,0,0,0.25);
+      border-radius: 3px; margin-bottom: 1px; white-space: nowrap; color: #0f172a;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.55);
+      z-index: 1200; align-items: flex-end; justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      background: #fff; width: 100%; max-width: 480px; border-radius: 16px 16px 0 0;
+      padding: 16px; max-height: 88vh; overflow-y: auto; box-shadow: 0 -4px 20px rgba(0,0,0,0.25);
+    }
+    .modal-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .modal-hdr h3 { font-size: 16px; }
+    .close-btn { border: none; background: #e2e8f0; border-radius: 50%; width: 30px; height: 30px; font-size: 16px; cursor: pointer; }
+    .form-group { margin-bottom: 10px; }
+    .form-group label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 4px; color: #334155; }
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      padding: 7px 10px; border-radius: 8px; border: 1.5px solid var(--border);
+      background: #fff; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .chip.active { border-color: var(--primary); background: #eff6ff; color: var(--primary); }
+    .chip.st-finished.active { border-color: var(--finished); background: #dcfce7; color: #166534; }
+    .chip.st-revisit.active { border-color: var(--revisit); background: #ffedd5; color: #9a3412; }
+    .chip.st-incomplete.active { border-color: var(--incomplete); background: #fef9c3; color: #854d0e; }
+    .btn-block {
+      width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 15px; font-weight: 700;
+      cursor: pointer; background: var(--primary); color: #fff; margin-top: 6px;
+    }
+    .btn-block.danger { background: var(--danger); }
+    .btn-block.outline { background: #f1f5f9; color: #0f172a; border: 1px solid var(--border); }
+
+    /* Stats bar in Settings */
+    .stat-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 8px; text-align: center; }
+    .stat-num { font-size: 18px; font-weight: 800; }
+    .stat-lbl { font-size: 11px; color: var(--muted); }
+
+    /* Print Layout Header & Footer (hidden on screen, shown when printing) */
+    #printHeader, #printFooter { display: none; }
+    @media print {
+      body, html { overflow: visible !important; background: #fff !important; }
+      #topbar, #fabWrap, #legendToggle, #legendPanel, #layerBtn, #pinBanner, .modal-backdrop, .leaflet-control-container {
+        display: none !important;
+      }
+      #printHeader {
+        display: flex !important; justify-content: space-between; align-items: center;
+        border: 2px solid #000; padding: 6px 10px; margin-bottom: 6px; font-size: 11px;
+      }
+      #map {
+        position: relative !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
+        width: 100% !important; height: 175mm !important; border: 2px solid #000 !important;
+      }
+      #printFooter {
+        display: grid !important; grid-template-columns: 2fr 1fr; gap: 10px;
+        border: 2px solid #000; padding: 6px 10px; margin-top: 6px; font-size: 10px;
+      }
+      .p-legend { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+      .p-leg-item { display: inline-flex; align-items: center; gap: 4px; }
+    }
+    @page { size: A4 landscape; margin: 8mm; }
+  </style>
+</head>
+<body>
+
+<!-- Top Bar -->
+<div id="topbar">
+  <div id="blockBadge">No KML</div>
+  <div class="top-actions">
+    <button class="btn-sm primary" onclick="document.getElementById('kmlInput').click()">📁 KML</button>
+    <input type="file" id="kmlInput" accept=".kml" multiple hidden />
+    <button class="btn-sm print" onclick="openPrintModal()">🖨️ Print</button>
+    <button class="btn-sm" onclick="openSettingsModal()">⚙️</button>
+  </div>
+</div>
+
+<!-- Pin Mode Banner -->
+<div id="pinBanner">
+  <span>Tap anywhere on the map to place home</span>
+  <button class="btn-sm" onclick="cancelPinMode()">Cancel</button>
+</div>
+
+<!-- Map -->
+<div id="map"></div>
+
+<!-- Legend Toggle & Panel -->
+<button id="legendToggle" onclick="document.getElementById('legendPanel').classList.toggle('open')">Legend</button>
+<div id="legendPanel">
+  <div class="legend-title">Filter Status</div>
+  <div class="legend-item active" data-filter="all" onclick="setFilter('all', this)"><span class="dot" style="background:#0f172a"></span> Show All (<span id="cntAll">0</span>)</div>
+  <div class="legend-item" data-filter="finished" onclick="setFilter('finished', this)"><span class="dot" style="background:var(--finished)"></span> Finished (<span id="cntFin">0</span>)</div>
+  <div class="legend-item" data-filter="revisit" onclick="setFilter('revisit', this)"><span class="dot" style="background:var(--revisit)"></span> Revisit Needed (<span id="cntRev">0</span>)</div>
+  <div class="legend-item" data-filter="incomplete" onclick="setFilter('incomplete', this)"><span class="dot" style="background:var(--incomplete)"></span> Incomplete (<span id="cntInc">0</span>)</div>
+  <div class="legend-title">Census 2027 Shapes</div>
+  <div class="legend-item">
+    <svg width="16" height="16"><rect x="2" y="2" width="12" height="12" fill="none" stroke="#000" stroke-width="2"/></svg>
+    Pucca Residential
+  </div>
+  <div class="legend-item">
+    <svg width="16" height="16"><rect x="2" y="2" width="12" height="12" fill="#000"/></svg>
+    Pucca Non-Residential
+  </div>
+  <div class="legend-item">
+    <svg width="16" height="16"><polygon points="8,2 14,14 2,14" fill="none" stroke="#000" stroke-width="2"/></svg>
+    Kutcha Residential
+  </div>
+  <div class="legend-item">
+    <svg width="16" height="16"><polygon points="8,2 14,14 2,14" fill="#000"/></svg>
+    Kutcha Non-Residential
+  </div>
+  <div class="legend-title">Loaded KML Blocks</div>
+  <div id="kmlBlockList" style="font-size:11px; color:#334155;">None uploaded yet</div>
+</div>
+
+<!-- Map Layer Switcher -->
+<button id="layerBtn" onclick="cycleLayer()">Map: Google</button>
+
+<!-- Bottom FABs -->
+<div id="fabWrap">
+  <button class="round-fab" title="Center GPS" onclick="centerGPS()">📍</button>
+  <button id="enumerateBtn" onclick="openEnumerateModal()">+ Enumerate</button>
+  <button class="round-fab" title="Add by Map Pin" onclick="startPinMode()">📌</button>
+</div>
+
+<!-- Print Layout Header/Footer -->
+<div id="printHeader">
+  <div>
+    <strong style="font-size:14px;">CENSUS OF INDIA 2027 — LAYOUT MAP (Population Enumeration)</strong><br/>
+    <span>Block / EB No: <strong id="pBlockName">ALL BLOCKS</strong></span> &nbsp;|&nbsp;
+    <span>Date: <span id="pDate"></span></span>
+  </div>
+  <div style="text-align:center; border:1px solid #000; padding:2px 8px;">
+    <strong>↑ N</strong><br/><small>NORTH</small>
+  </div>
+</div>
+<div id="printFooter">
+  <div class="p-legend">
+    <strong>LEGEND:</strong>
+    <span class="p-leg-item"><svg width="12" height="12"><rect x="1" y="1" width="10" height="10" fill="none" stroke="#000" stroke-width="1.5"/></svg> Pucca Res.</span>
+    <span class="p-leg-item"><svg width="12" height="12"><rect x="1" y="1" width="10" height="10" fill="#000"/></svg> Pucca Non-Res.</span>
+    <span class="p-leg-item"><svg width="12" height="12"><polygon points="6,1 11,11 1,11" fill="none" stroke="#000" stroke-width="1.5"/></svg> Kutcha Res.</span>
+    <span class="p-leg-item"><svg width="12" height="12"><polygon points="6,1 11,11 1,11" fill="#000"/></svg> Kutcha Non-Res.</span>
+    <span class="p-leg-item"><span class="dot" style="background:var(--finished);width:9px;height:9px;"></span> Finished</span>
+    <span class="p-leg-item"><span class="dot" style="background:var(--revisit);width:9px;height:9px;"></span> Revisit</span>
+    <span class="p-leg-item"><span class="dot" style="background:var(--incomplete);width:9px;height:9px;"></span> Incomplete</span>
+  </div>
+  <div style="text-align:right; line-height:1.6;">
+    Name & Sig. of Enumerator: ___________________<br/>
+    Name & Sig. of Supervisor: ___________________
+  </div>
+</div>
+
+<!-- Enumerate / Edit Modal -->
+<div class="modal-backdrop" id="enumModal">
+  <div class="modal-sheet">
+    <div class="modal-hdr">
+      <h3 id="enumModalTitle">Enumerate Structure</h3>
+      <button class="close-btn" onclick="closeModal('enumModal')">×</button>
+    </div>
+    <input type="hidden" id="editId" />
+    <div class="grid-2">
+      <div class="form-group">
+        <label>Building No.</label>
+        <input type="text" id="bldgNo" placeholder="e.g. 001" />
+      </div>
+      <div class="form-group">
+        <label>Census House No.</label>
+        <input type="text" id="censusNo" placeholder="e.g. 001(1)" />
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label>Structure Type</label>
+        <select id="structType">
+          <option value="pucca">Pucca (Square)</option>
+          <option value="kutcha">Kutcha (Triangle)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Occupancy / Use</label>
+        <select id="useType">
+          <option value="residence">Residence</option>
+          <option value="nonresidence">Non-Residence</option>
+          <option value="vacant">Vacant</option>
+          <option value="locked">Locked</option>
+          <option value="demolished">Demolished</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Visit Status</label>
+      <div class="chip-row" id="statusChips">
+        <button type="button" class="chip st-finished active" data-st="finished" onclick="pickStatus('finished')">Finished</button>
+        <button type="button" class="chip st-revisit" data-st="revisit" onclick="pickStatus('revisit')">Revisit Needed</button>
+        <button type="button" class="chip st-incomplete" data-st="incomplete" onclick="pickStatus('incomplete')">Incomplete</button>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label>Latitude</label>
+        <input type="text" id="latField" readonly />
+      </div>
+      <div class="form-group">
+        <label>Longitude</label>
+        <input type="text" id="lngField" readonly />
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Block (auto-detected)</label>
+      <input type="text" id="blockField" placeholder="Outside / Unknown" />
+    </div>
+    <div class="form-group">
+      <label>Notes (optional)</label>
+      <input type="text" id="notesField" placeholder="e.g. Come after 5 PM" />
+    </div>
+    <button class="btn-block" onclick="saveHome()">Save Structure</button>
+    <button class="btn-block danger" id="delBtn" style="display:none;" onclick="deleteHome()">Delete Structure</button>
+  </div>
+</div>
+
+<!-- Print Modal -->
+<div class="modal-backdrop" id="printModal">
+  <div class="modal-sheet">
+    <div class="modal-hdr">
+      <h3>Print Layout Map</h3>
+      <button class="close-btn" onclick="closeModal('printModal')">×</button>
+    </div>
+    <div class="form-group">
+      <label>Select Enumeration Block to Print</label>
+      <select id="printBlockSelect"></select>
+    </div>
+    <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">
+      The map will zoom cleanly to the selected block with Google Roads, your enumerated shapes/numbers, North arrow, legend, and signature lines.
+    </p>
+    <button class="btn-block" onclick="executePrint()">Print / Save PDF</button>
+  </div>
+</div>
+
+<!-- Settings / Backup Modal -->
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal-sheet">
+    <div class="modal-hdr">
+      <h3>Data & Settings</h3>
+      <button class="close-btn" onclick="closeModal('settingsModal')">×</button>
+    </div>
+    <div class="grid-2" style="margin-bottom:12px;">
+      <div class="stat-box"><div class="stat-num" id="stBlocks">0</div><div class="stat-lbl">KML Blocks</div></div>
+      <div class="stat-box"><div class="stat-num" id="stHomes">0</div><div class="stat-lbl">Homes Saved</div></div>
+    </div>
+    <button class="btn-block outline" onclick="exportCSV()">📄 Export CSV (Excel)</button>
+    <button class="btn-block outline" onclick="exportJSON()">💾 Download JSON Backup</button>
+    <button class="btn-block outline" onclick="document.getElementById('restoreInput').click()">📂 Restore JSON Backup</button>
+    <input type="file" id="restoreInput" accept=".json" hidden />
+    <button class="btn-block danger" style="margin-top:14px;" onclick="clearAllKML()">Remove All KML Blocks</button>
+    <button class="btn-block danger" onclick="clearAllHomes()">Delete All Home Records</button>
+  </div>
+</div>
+
+<script>
+  // --- State & Storage ---
+  const KEY_BLOCKS = 'census_p2_blocks_v1';
+  const KEY_HOMES  = 'census_p2_homes_v1';
+  let blocks = JSON.parse(localStorage.getItem(KEY_BLOCKS) || '[]');
+  let homes  = JSON.parse(localStorage.getItem(KEY_HOMES)  || '[]');
+  let activeFilter = 'all';
+  let selectedStatus = 'finished';
+  let pinMode = false;
+  let userLatLng = null;
+  let gpsMarker = null, gpsCircle = null;
+  let kmlLayerGroup = L.layerGroup();
+  let homeLayerGroup = L.layerGroup();
+
+  // --- Map Setup ---
+  const layers = {
+    'Google': L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', { maxZoom: 21, attribution: 'Google' }),
+    'Hybrid': L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { maxZoom: 21, attribution: 'Google' }),
+    'OSM':    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20, attribution: 'OSM' })
+  };
+  let layerKeys = Object.keys(layers), currentLayerIdx = 0;
+
+  const map = L.map('map', { zoomControl: true, layers: [layers['Google']] }).setView([9.164, 76.693], 15);
+  kmlLayerGroup.addTo(map);
+  homeLayerGroup.addTo(map);
+
+  function cycleLayer() {
+    map.removeLayer(layers[layerKeys[currentLayerIdx]]);
+    currentLayerIdx = (currentLayerIdx + 1) % layerKeys.length;
+    map.addLayer(layers[layerKeys[currentLayerIdx]]);
+    document.getElementById('layerBtn').textContent = 'Map: ' + layerKeys[currentLayerIdx];
+  }
+
+  // --- GPS Tracking ---
+  if (navigator.geolocation) {
+    navigator.geolocation.watchPosition(pos => {
+      const { latitude, longitude, accuracy } = pos.coords;
+      userLatLng = [latitude, longitude];
+      if (!gpsMarker) {
+        gpsMarker = L.circleMarker(userLatLng, { radius: 7, fillColor: '#2563eb', color: '#fff', weight: 2, fillOpacity: 1 }).addTo(map);
+        gpsCircle = L.circle(userLatLng, { radius: accuracy, color: '#2563eb', fillOpacity: 0.1, weight: 1 }).addTo(map);
+      } else {
+        gpsMarker.setLatLng(userLatLng);
+        gpsCircle.setLatLng(userLatLng).setRadius(accuracy);
+      }
+      updateBlockBadge(latitude, longitude);
+    }, () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
+  }
+
+  function centerGPS() {
+    if (userLatLng) map.setView(userLatLng, 18);
+    else alert('Waiting for GPS signal...');
+  }
+
+  // --- Point in Polygon ---
+  function pointInPoly(lat, lng, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0], yi = poly[i][1];
+      const xj = poly[j][0], yj = poly[j][1];
+      const intersect = ((yi > lng) !== (yj > lng)) && (lat < (xj - xi) * (lng - yi) / (yj - yi) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function findBlock(lat, lng) {
+    for (const b of blocks) {
+      if (pointInPoly(lat, lng, b.coords)) return b.name;
+    }
+    return null;
+  }
+
+  function updateBlockBadge(lat, lng) {
+    const badge = document.getElementById('blockBadge');
+    if (blocks.length === 0) {
+      badge.textContent = 'No KML';
+      badge.className = '';
+      return;
+    }
+    const found = findBlock(lat, lng);
+    if (found) {
+      badge.textContent = 'Inside: ' + found;
+      badge.className = 'inside';
+    } else {
+      badge.textContent = 'Outside Block';
+      badge.className = 'outside';
+    }
+  }
+
+  // --- KML Upload & Parser ---
+  document.getElementById('kmlInput').addEventListener('change', async e => {
+    const files = Array.from(e.target.files);
+    for (const file of files) {
+      const text = await file.text();
+      parseAndAddKML(text, file.name.replace(/\.kml$/i, ''));
+    }
+    e.target.value = '';
+    localStorage.setItem(KEY_BLOCKS, JSON.stringify(blocks));
+    renderBlocks(true);
+  });
+
+  function kmlColorToHex(c) {
+    if (!c || c.length !== 8) return '#ea580c';
+    const b = c.slice(2, 4), g = c.slice(4, 6), r = c.slice(6, 8);
+    return `#${r}${g}${b}`;
+  }
+
+  function parseAndAddKML(xmlText, fallbackName) {
+    const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+    const docName = doc.querySelector('Document > name')?.textContent?.trim() || fallbackName;
+    const desc = doc.querySelector('Document > description')?.textContent?.trim() || '';
+    const lineColorRaw = doc.querySelector('LineStyle > color')?.textContent?.trim();
+    const color = kmlColorToHex(lineColorRaw);
+
+    const coordEls = doc.querySelectorAll('Polygon coordinates');
+    coordEls.forEach((el, idx) => {
+      const coords = el.textContent.trim().split(/\s+/).map(p => {
+        const [lng, lat] = p.split(',').map(Number);
+        return [lat, lng];
+      }).filter(c => !isNaN(c[0]) && !isNaN(c[1]));
+      if (coords.length > 2) {
+        const name = coordEls.length > 1 ? `${docName}-${idx + 1}` : docName;
+        blocks = blocks.filter(b => b.name !== name);
+        blocks.push({ name, desc, color, coords });
+      }
+    });
+  }
+
+  function renderBlocks(fit = false) {
+    kmlLayerGroup.clearLayers();
+    const allBounds = [];
+    const listEl = document.getElementById('kmlBlockList');
+    if (blocks.length === 0) {
+      listEl.innerHTML = 'None uploaded yet';
+      document.getElementById('blockBadge').textContent = 'No KML';
+      return;
+    }
+    listEl.innerHTML = '';
+    blocks.forEach(b => {
+      const poly = L.polygon(b.coords, { color: b.color || '#ea580c', weight: 3, fillOpacity: 0.08 }).addTo(kmlLayerGroup);
+      poly.bindTooltip(b.desc ? `${b.name} (${b.desc})` : b.name, { permanent: true, direction: 'center', opacity: 0.85 });
+      allBounds.push(poly.getBounds());
+      const row = document.createElement('div');
+      row.className = 'legend-item';
+      row.innerHTML = `<span class="dot" style="background:${b.color || '#ea580c'}"></span> <span>${b.name} ${b.desc ? '- ' + b.desc : ''}</span>`;
+      row.onclick = () => map.fitBounds(poly.getBounds(), { padding: [20, 20] });
+      listEl.appendChild(row);
+    });
+    if (fit && allBounds.length) {
+      let combined = allBounds[0];
+      allBounds.slice(1).forEach(b => combined.extend(b));
+      map.fitBounds(combined, { padding: [25, 25] });
+    }
+    if (userLatLng) updateBlockBadge(userLatLng[0], userLatLng[1]);
+  }
+
+  // --- Homes Rendering ---
+  function statusColor(st) {
+    if (st === 'finished') return '#16a34a';
+    if (st === 'revisit') return '#ea580c';
+    return '#eab308';
+  }
+
+  function buildShapeSVG(structType, useType, color) {
+    const filled = useType === 'nonresidence';
+    const fill = filled ? color : '#ffffff';
+    const stroke = (useType === 'demolished') ? '#dc2626' : color;
+    const dash = (useType === 'vacant' || useType === 'locked') ? 'stroke-dasharray="3,2"' : '';
+    if (structType === 'kutcha') {
+      return `<svg width="22" height="22" viewBox="0 0 24 24"><polygon points="12,2 22,20 2,20" fill="${fill}" stroke="${stroke}" stroke-width="2.5" ${dash}/></svg>`;
+    }
+    return `<svg width="20" height="20" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" fill="${fill}" stroke="${stroke}" stroke-width="2.5" ${dash}/></svg>`;
+  }
+
+  function renderHomes() {
+    homeLayerGroup.clearLayers();
+    let cFin = 0, cRev = 0, cInc = 0;
+    homes.forEach(h => {
+      if (h.status === 'finished') cFin++;
+      else if (h.status === 'revisit') cRev++;
+      else cInc++;
+
+      if (activeFilter !== 'all' && h.status !== activeFilter) return;
+
+      const color = statusColor(h.status);
+      const lblText = [h.bldgNo, h.censusNo ? `(${h.censusNo})` : ''].filter(Boolean).join(' ') || '?';
+      const icon = L.divIcon({
+        className: 'census-marker',
+        html: `<div class="census-lbl">${lblText}</div>${buildShapeSVG(h.structType, h.useType, color)}`,
+        iconSize: [44, 38],
+        iconAnchor: [22, 26]
+      });
+      const m = L.marker([h.lat, h.lng], { icon }).addTo(homeLayerGroup);
+      m.on('click', () => openEditModal(h));
+    });
+    document.getElementById('cntAll').textContent = homes.length;
+    document.getElementById('cntFin').textContent = cFin;
+    document.getElementById('cntRev').textContent = cRev;
+    document.getElementById('cntInc').textContent = cInc;
+  }
+
+  function setFilter(f, el) {
+    activeFilter = f;
+    document.querySelectorAll('#legendPanel [data-filter]').forEach(x => x.classList.remove('active'));
+    el.classList.add('active');
+    renderHomes();
+  }
+
+  // --- Enumerate / Edit / Pin Mode ---
+  function startPinMode() {
+    pinMode = true;
+    document.getElementById('pinBanner').classList.add('show');
+  }
+  function cancelPinMode() {
+    pinMode = false;
+    document.getElementById('pinBanner').classList.remove('show');
+  }
+  map.on('click', e => {
+    if (!pinMode) return;
+    cancelPinMode();
+    openEnumerateModal(e.latlng.lat, e.latlng.lng);
+  });
+
+  function openEnumerateModal(lat, lng) {
+    const useLat = lat ?? (userLatLng ? userLatLng[0] : map.getCenter().lat);
+    const useLng = lng ?? (userLatLng ? userLatLng[1] : map.getCenter().lng);
+    document.getElementById('enumModalTitle').textContent = 'Enumerate Structure';
+    document.getElementById('editId').value = '';
+    document.getElementById('bldgNo').value = '';
+    document.getElementById('censusNo').value = '';
+    document.getElementById('structType').value = 'pucca';
+    document.getElementById('useType').value = 'residence';
+    document.getElementById('notesField').value = '';
+    document.getElementById('latField').value = useLat.toFixed(6);
+    document.getElementById('lngField').value = useLng.toFixed(6);
+    document.getElementById('blockField').value = findBlock(useLat, useLng) || 'Outside';
+    pickStatus('finished');
+    document.getElementById('delBtn').style.display = 'none';
+    document.getElementById('enumModal').classList.add('open');
+  }
+
+  function openEditModal(h) {
+    document.getElementById('enumModalTitle').textContent = 'Edit / Update Status';
+    document.getElementById('editId').value = h.id;
+    document.getElementById('bldgNo').value = h.bldgNo || '';
+    document.getElementById('censusNo').value = h.censusNo || '';
+    document.getElementById('structType').value = h.structType || 'pucca';
+    document.getElementById('useType').value = h.useType || 'residence';
+    document.getElementById('notesField').value = h.notes || '';
+    document.getElementById('latField').value = Number(h.lat).toFixed(6);
+    document.getElementById('lngField').value = Number(h.lng).toFixed(6);
+    document.getElementById('blockField').value = h.block || '';
+    pickStatus(h.status || 'finished');
+    document.getElementById('delBtn').style.display = 'block';
+    document.getElementById('enumModal').classList.add('open');
+  }
+
+  function pickStatus(st) {
+    selectedStatus = st;
+    document.querySelectorAll('#statusChips .chip').forEach(c => {
+      c.classList.toggle('active', c.dataset.st === st);
+    });
+  }
+
+  function saveHome() {
+    const id = document.getElementById('editId').value || 'h_' + Date.now();
+    const record = {
+      id,
+      bldgNo: document.getElementById('bldgNo').value.trim(),
+      censusNo: document.getElementById('censusNo').value.trim(),
+      structType: document.getElementById('structType').value,
+      useType: document.getElementById('useType').value,
+      status: selectedStatus,
+      lat: parseFloat(document.getElementById('latField').value),
+      lng: parseFloat(document.getElementById('lngField').value),
+      block: document.getElementById('blockField').value.trim(),
+      notes: document.getElementById('notesField').value.trim(),
+      updatedAt: new Date().toISOString()
+    };
+    const idx = homes.findIndex(x => x.id === id);
+    if (idx >= 0) homes[idx] = record;
+    else homes.push(record);
+    localStorage.setItem(KEY_HOMES, JSON.stringify(homes));
+    renderHomes();
+    closeModal('enumModal');
+  }
+
+  function deleteHome() {
+    const id = document.getElementById('editId').value;
+    if (!id || !confirm('Delete this home record?')) return;
+    homes = homes.filter(x => x.id !== id);
+    localStorage.setItem(KEY_HOMES, JSON.stringify(homes));
+    renderHomes();
+    closeModal('enumModal');
+  }
+
+  // --- Print Layout ---
+  function openPrintModal() {
+    const sel = document.getElementById('printBlockSelect');
+    sel.innerHTML = '<option value="ALL">All Loaded Blocks</option>';
+    blocks.forEach(b => {
+      const opt = document.createElement('option');
+      opt.value = b.name;
+      opt.textContent = b.desc ? `${b.name} (${b.desc})` : b.name;
+      sel.appendChild(opt);
+    });
+    document.getElementById('printModal').classList.add('open');
+  }
+
+  function executePrint() {
+    const val = document.getElementById('printBlockSelect').value;
+    closeModal('printModal');
+    document.getElementById('pBlockName').textContent = val;
+    document.getElementById('pDate').textContent = new Date().toLocaleDateString('en-IN');
+
+    let targetBounds = null;
+    if (val === 'ALL' && blocks.length) {
+      targetBounds = L.polygon(blocks[0].coords).getBounds();
+      blocks.slice(1).forEach(b => targetBounds.extend(L.polygon(b.coords).getBounds()));
+    } else {
+      const blk = blocks.find(b => b.name === val);
+      if (blk) targetBounds = L.polygon(blk.coords).getBounds();
+    }
+    if (targetBounds) map.fitBounds(targetBounds, { padding: [20, 20] });
+    setTimeout(() => {
+      map.invalidateSize();
+      window.print();
+    }, 600);
+  }
+
+  // --- Settings & Export/Restore ---
+  function openSettingsModal() {
+    document.getElementById('stBlocks').textContent = blocks.length;
+    document.getElementById('stHomes').textContent = homes.length;
+    document.getElementById('settingsModal').classList.add('open');
+  }
+
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+  function exportCSV() {
+    const headers = ['BuildingNo','CensusNo','Block','StructureType','UseType','Status','Lat','Lng','Notes','UpdatedAt'];
+    const rows = homes.map(h => headers.map(k => {
+      const mapKey = { BuildingNo:'bldgNo', CensusNo:'censusNo', Block:'block', StructureType:'structType', UseType:'useType', Status:'status', Lat:'lat', Lng:'lng', Notes:'notes', UpdatedAt:'updatedAt' }[k];
+      return `"${String(h[mapKey] ?? '').replace(/"/g, '""')}"`;
+    }).join(','));
+    downloadBlob([headers.join(','), ...rows].join('\n'), 'census_phase2_homes.csv', 'text/csv');
+  }
+
+  function exportJSON() {
+    downloadBlob(JSON.stringify({ blocks, homes }, null, 2), 'census_phase2_backup.json', 'application/json');
+  }
+
+  document.getElementById('restoreInput').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (Array.isArray(data.blocks)) blocks = data.blocks;
+      if (Array.isArray(data.homes)) homes = data.homes;
+      localStorage.setItem(KEY_BLOCKS, JSON.stringify(blocks));
+      localStorage.setItem(KEY_HOMES, JSON.stringify(homes));
+      renderBlocks(true);
+      renderHomes();
+      openSettingsModal();
+      alert('Backup restored!');
+    } catch {
+      alert('Invalid backup file.');
+    }
+    e.target.value = '';
+  });
+
+  function clearAllKML() {
+    if (!confirm('Remove all uploaded KML blocks from this phone?')) return;
+    blocks = [];
+    localStorage.setItem(KEY_BLOCKS, '[]');
+    renderBlocks();
+    openSettingsModal();
+  }
+
+  function clearAllHomes() {
+    if (!confirm('Delete ALL enumerated home records from this phone?')) return;
+    homes = [];
+    localStorage.setItem(KEY_HOMES, '[]');
+    renderHomes();
+    openSettingsModal();
+  }
+
+  function downloadBlob(content, filename, type) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([content], { type }));
+    a.download = filename;
+    a.click();
+  }
+
+  // Init
+  renderBlocks(true);
+  renderHomes();
+</script>
+</body>
+</html>
